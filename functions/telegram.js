@@ -235,26 +235,30 @@ bot.command("link", async (ctx) => {
   }
 });
 
-// ================== Netlify handler ==================
-export const handler = async (event) => {
-  const secret = event.headers["x-telegram-bot-api-secret-token"];
+// ================== Netlify handler (ВЕРСИЯ 2) ==================
+export default async function handler(req, context) {
+  // 1. Проверка секретного токена (заголовки в v2 читаются через req.headers.get)
+  const secret = req.headers.get("x-telegram-bot-api-secret-token");
   if (secret !== process.env.WEBHOOK_SECRET) {
     console.warn("Неверный секретный токен вебхука");
-    return { statusCode: 403, body: "Forbidden" };
+    return new Response("Forbidden", { status: 403 });
   }
 
+  // 2. Парсинг тела запроса (в v2 используется req.json())
   let update;
   try {
-    update = JSON.parse(event.body);
+    update = await req.json();
   } catch {
-    return { statusCode: 400, body: "Bad Request" };
+    return new Response("Bad Request", { status: 400 });
   }
 
+  // 3. Передача в Telegraf
   try {
     await bot.handleUpdate(update);
   } catch (err) {
     console.error("Ошибка обработки update:", err);
   }
 
-  return { statusCode: 200, body: "ok" };
-};
+  // 4. Возврат успешного ответа
+  return new Response("ok", { status: 200 });
+}
